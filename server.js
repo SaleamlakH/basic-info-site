@@ -1,39 +1,45 @@
-const fs = require("fs");
-const http = require("http");
+const express = require("express");
+const path = require("path");
+const app = express();
+const PORT = 3000;
 
-const server = http.createServer((req, res) => {
-  const { url } = req;
+const sendFileErrHandler = (err, res, next) => {
+  if (!err) return;
 
-  res.on("error", (err) => {
-    res.writeHead(500, { "content-type": "text/plain" });
-    res.end("Internal Server Error");
-  });
-
-  // routing
-  switch (url) {
-    case "/":
-      return sendPage("./index.html", res);
-    case "/about":
-      return sendPage("./about.html", res);
-    case "/contact":
-      return sendPage("./contact.html", res);
-    default:
-      sendPage("./404.html", res);
+  if (err.code === "ENOENT") {
+    res.status(404).send("404, couldn't find the page");
+    return;
   }
-});
 
-const sendPage = (path, res) => {
-  fs.readFile(path, (err, data) => {
-    if (err) {
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      return res.end("404, Couldn't find the page");
-    }
-
-    res.writeHead(200, { "Content-Type": "text/html" });
-    res.end(data);
-  });
+  next(err);
 };
 
-server.listen(3000, () => {
-  console.log("Server started on http://localhost:3000");
+app.get("/", (req, res, next) => {
+  const filePath = path.join(process.cwd(), "index.html");
+  res.sendFile(filePath, (err) => sendFileErrHandler(err, res, next));
+});
+
+app.get("/about", (req, res, next) => {
+  const filePath = path.join(process.cwd(), "about.html");
+  res.sendFile(filePath, (err) => sendFileErrHandler(err, res, next));
+});
+
+app.get("/contact", (req, res, next) => {
+  const filePath = path.join(process.cwd(), "contact.html");
+  res.sendFile(filePath, (err) => sendFileErrHandler(err, res, next));
+});
+
+// 404 handler
+app.use((req, res) => {
+  const filePath = path.join(process.cwd(), "404.html");
+  res.status(404).sendFile(filePath);
+});
+
+// sever error handler
+app.use((err, req, res, next) => {
+  res.status(500).send("Internal Sever Error");
+});
+
+app.listen(PORT, () => {
+  console.log(`Server started on http://localhost:${PORT}`);
 });
